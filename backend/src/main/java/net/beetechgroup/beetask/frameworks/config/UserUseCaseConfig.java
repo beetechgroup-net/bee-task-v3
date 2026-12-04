@@ -69,11 +69,6 @@ public class UserUseCaseConfig {
     }
 
     @Produces
-    public net.beetechgroup.beetask.usecase.user.list.ListAllUsersUseCase listAllUsersUseCase(UserRepository userRepository) {
-        return new net.beetechgroup.beetask.usecase.user.list.ListAllUsersUseCase(userRepository);
-    }
-
-    @Produces
     public net.beetechgroup.beetask.usecase.user.signature.ListUserSignaturesUseCase listUserSignaturesUseCase(
             UserRepository userRepository,
             net.beetechgroup.beetask.usecase.repository.UserSignatureRepository userSignatureRepository
