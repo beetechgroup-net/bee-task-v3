@@ -38,10 +38,10 @@ public class OllamaService {
     @ConfigProperty(name = "app.ollama.timeout-seconds", defaultValue = "45")
     int timeoutSeconds;
 
-    @ConfigProperty(name = "app.ollama.rate-limit.max-per-minute", defaultValue = "10")
+    @ConfigProperty(name = "app.ollama.rate-limit.max-per-minute", defaultValue = "1")
     int maxPerMinute;
 
-    @ConfigProperty(name = "app.ollama.rate-limit.max-per-day", defaultValue = "100")
+    @ConfigProperty(name = "app.ollama.rate-limit.max-per-day", defaultValue = "10")
     int maxPerDay;
 
     @ConfigProperty(name = "app.ollama.max-concurrent", defaultValue = "2")
