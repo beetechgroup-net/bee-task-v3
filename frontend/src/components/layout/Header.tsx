@@ -26,6 +26,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useTheme } from '../../contexts/ThemeContext'
 import { useTimer } from '../../contexts/TimerContext'
 import { formatSecondsToTimer } from '../../lib/timeUtils'
+import { OfflineSyncIndicator } from './OfflineSyncIndicator'
 
 interface HeaderProps {
   onToggleMobileSidebar: () => void
@@ -185,6 +186,7 @@ export const Header = ({ onToggleMobileSidebar }: HeaderProps) => {
 
       {/* Right Area: Active Tracker Pill + Action Button + User Profile */}
       <div className="flex items-center gap-3">
+        <OfflineSyncIndicator />
         {/* Active Timer Pill Banner */}
         {isMyActiveTask && activeTask ? (
           <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-teal-500/10 border border-teal-500/30 text-xs text-teal-300">

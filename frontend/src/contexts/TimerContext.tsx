@@ -3,6 +3,11 @@ import type { Task } from '../types/task'
 import { taskService } from '../services/taskService'
 import { isTaskRunning, calculateBaseSeconds } from '../lib/timeUtils'
 import { useAuth } from './AuthContext'
+import {
+  enqueueSyncAction,
+  getOfflineTimerState,
+  saveOfflineTimerState,
+} from '../lib/offlineDb'
 
 interface TimerContextType {
   activeTask: Task | null
@@ -75,6 +80,24 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [isMyTask]
   )
 
+  // Restore offline timer state on mount (survives F5/tab close even offline)
+  useEffect(() => {
+    let isMounted = true
+    getOfflineTimerState().then((saved) => {
+      if (!isMounted || !saved || !saved.isRunning) return
+      activeTaskRef.current = saved.task
+      setActiveTask(saved.task)
+      const base = Math.floor(saved.accumulatedMs / 1000)
+      baseSecondsRef.current = base
+      receivedAtRef.current = saved.startedAt
+      const elapsed = Math.max(0, Math.floor((Date.now() - saved.startedAt) / 1000))
+      setActiveSeconds(base + elapsed)
+    })
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   // Auto-fetch active running task on mount or workspace change
   useEffect(() => {
     if (!activeOrg?.id) return
@@ -137,23 +160,61 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const startTimer = useCallback(
     async (task: Task): Promise<Task> => {
+      const now = Date.now()
+      const nowIso = new Date(now).toISOString()
+
       // If there was an active task running different from this one, stop it first
       if (activeTaskRef.current && activeTaskRef.current.id !== task.id) {
-        try {
-          await taskService.stopTask(activeTaskRef.current.id)
-        } catch (e) {
-          console.warn('Could not stop previously running task', e)
+        const prevId = activeTaskRef.current.id
+        if (!navigator.onLine) {
+          await enqueueSyncAction('STOP_TIMER', { taskId: prevId, timestamp: nowIso })
+        } else {
+          try {
+            await taskService.stopTask(prevId)
+          } catch (e) {
+            if (e instanceof TypeError) {
+              await enqueueSyncAction('STOP_TIMER', { taskId: prevId, timestamp: nowIso })
+            } else {
+              console.warn('Could not stop previously running task', e)
+            }
+          }
         }
       }
 
-      const updated = await taskService.startTask(task.id)
-      activeTaskRef.current = updated
-      setActiveTask(updated)
-      const base = calculateBaseSeconds(updated)
-      baseSecondsRef.current = base
-      receivedAtRef.current = Date.now()
-      setActiveSeconds(base)
-      return updated
+      const base = calculateBaseSeconds(task)
+      const persistLocalTimer = async (t: Task, b: number) => {
+        activeTaskRef.current = t
+        setActiveTask(t)
+        baseSecondsRef.current = b
+        receivedAtRef.current = now
+        setActiveSeconds(b)
+        await saveOfflineTimerState({
+          id: 'active',
+          task: t,
+          startedAt: now,
+          accumulatedMs: b * 1000,
+          isRunning: true,
+        })
+      }
+
+      if (!navigator.onLine) {
+        await enqueueSyncAction('START_TIMER', { taskId: task.id, timestamp: nowIso })
+        await persistLocalTimer(task, base)
+        return task
+      }
+
+      try {
+        const updated = await taskService.startTask(task.id)
+        await persistLocalTimer(updated, calculateBaseSeconds(updated))
+        return updated
+      } catch (e) {
+        if (e instanceof TypeError) {
+          await enqueueSyncAction('START_TIMER', { taskId: task.id, timestamp: nowIso })
+          await persistLocalTimer(task, base)
+          return task
+        }
+        throw e
+      }
     },
     []
   )
@@ -163,12 +224,33 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const targetId = task ? task.id : activeTaskRef.current?.id
       if (!targetId) return null
 
-      const updated = await taskService.stopTask(targetId)
-      activeTaskRef.current = null
-      setActiveTask(null)
-      baseSecondsRef.current = 0
-      setActiveSeconds(0)
-      return updated
+      const nowIso = new Date().toISOString()
+      const clearLocalTimer = async () => {
+        activeTaskRef.current = null
+        setActiveTask(null)
+        baseSecondsRef.current = 0
+        setActiveSeconds(0)
+        await saveOfflineTimerState(null)
+      }
+
+      if (!navigator.onLine) {
+        await enqueueSyncAction('STOP_TIMER', { taskId: targetId, timestamp: nowIso })
+        await clearLocalTimer()
+        return task ?? activeTaskRef.current
+      }
+
+      try {
+        const updated = await taskService.stopTask(targetId)
+        await clearLocalTimer()
+        return updated
+      } catch (e) {
+        if (e instanceof TypeError) {
+          await enqueueSyncAction('STOP_TIMER', { taskId: targetId, timestamp: nowIso })
+          await clearLocalTimer()
+          return task ?? activeTaskRef.current
+        }
+        throw e
+      }
     },
     []
   )

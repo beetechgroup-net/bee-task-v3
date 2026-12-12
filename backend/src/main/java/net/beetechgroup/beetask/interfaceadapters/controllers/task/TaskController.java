@@ -2,7 +2,7 @@ package net.beetechgroup.beetask.interfaceadapters.controllers.task;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BeanParam;
-import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.*;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
@@ -58,6 +58,9 @@ public class TaskController {
 
     @Inject
     StopTaskUseCase stopTaskUseCase;
+
+    @Inject
+    IdempotencyService idempotencyService;
 
     @Inject
     ListAllTasksUseCase listAllTasksUseCase;
@@ -124,24 +127,32 @@ public class TaskController {
     @Path("/{id}/start")
     @Operation(summary = "Start a task", description = "Starts a task in the system")
     @APIResponse(responseCode = "200", description = "Task started successfully")
-    public CreateTaskResponse startTask(@PathParam("id") Long id) {
-        String email = securityIdentity.getPrincipal().getName();
-        LOGGER.infof("User %s requested start for task %d", email, id);
-        CreateTaskOutput output = startTaskUseCase.execute(new StartTaskInput(id, email));
-        LOGGER.infof("Task %d started successfully by user %s", id, email);
-        return TaskControllerMapper.toCreateTaskResponse(output);
+    public CreateTaskResponse startTask(
+            @PathParam("id") Long id,
+            @HeaderParam("X-Client-Mutation-Id") String mutationId) {
+        return idempotencyService.executeIdempotent(mutationId, () -> {
+            String email = securityIdentity.getPrincipal().getName();
+            LOGGER.infof("User %s requested start for task %d", email, id);
+            CreateTaskOutput output = startTaskUseCase.execute(new StartTaskInput(id, email));
+            LOGGER.infof("Task %d started successfully by user %s", id, email);
+            return TaskControllerMapper.toCreateTaskResponse(output);
+        });
     }
 
     @PUT
     @Path("/{id}/stop")
     @Operation(summary = "Stop a task", description = "Stops a task in the system")
     @APIResponse(responseCode = "200", description = "Task stopped successfully")
-    public CreateTaskResponse stopTask(@PathParam("id") Long id) {
-        String email = securityIdentity.getPrincipal().getName();
-        LOGGER.infof("User %s requested stop for task %d", email, id);
-        CreateTaskOutput output = stopTaskUseCase.execute(TaskControllerMapper.toStopTaskInput(id, email));
-        LOGGER.infof("Task %d stopped successfully", id);
-        return TaskControllerMapper.toCreateTaskResponse(output);
+    public CreateTaskResponse stopTask(
+            @PathParam("id") Long id,
+            @HeaderParam("X-Client-Mutation-Id") String mutationId) {
+        return idempotencyService.executeIdempotent(mutationId, () -> {
+            String email = securityIdentity.getPrincipal().getName();
+            LOGGER.infof("User %s requested stop for task %d", email, id);
+            CreateTaskOutput output = stopTaskUseCase.execute(TaskControllerMapper.toStopTaskInput(id, email));
+            LOGGER.infof("Task %d stopped successfully", id);
+            return TaskControllerMapper.toCreateTaskResponse(output);
+        });
     }
 
     @PUT
@@ -149,12 +160,17 @@ public class TaskController {
     @Consumes({MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN})
     @Operation(summary = "Update task status (PUT)", description = "Updates the status of a task")
     @APIResponse(responseCode = "200", description = "Task status updated successfully")
-    public CreateTaskResponse updateTaskStatusPut(@PathParam("id") Long id, String rawStatus) {
-        String email = securityIdentity.getPrincipal().getName();
-        LOGGER.infof("Status update (PUT) requested for task %d to %s by %s", id, rawStatus, email);
-        CreateTaskOutput output = updateTaskStatusUseCase.execute(id, rawStatus, email);
-        LOGGER.infof("Task %d status updated successfully", id);
-        return TaskControllerMapper.toCreateTaskResponse(output);
+    public CreateTaskResponse updateTaskStatusPut(
+            @PathParam("id") Long id,
+            String rawStatus,
+            @HeaderParam("X-Client-Mutation-Id") String mutationId) {
+        return idempotencyService.executeIdempotent(mutationId, () -> {
+            String email = securityIdentity.getPrincipal().getName();
+            LOGGER.infof("Status update (PUT) requested for task %d to %s by %s", id, rawStatus, email);
+            CreateTaskOutput output = updateTaskStatusUseCase.execute(id, rawStatus, email);
+            LOGGER.infof("Task %d status updated successfully", id);
+            return TaskControllerMapper.toCreateTaskResponse(output);
+        });
     }
 
     @PATCH
@@ -174,12 +190,17 @@ public class TaskController {
     @Path("/{id}/status/{statusId}")
     @Operation(summary = "Update task status by ID", description = "Updates the status of a task by status ID")
     @APIResponse(responseCode = "200", description = "Task status updated successfully")
-    public CreateTaskResponse updateTaskStatusById(@PathParam("id") Long id, @PathParam("statusId") Long statusId) {
-        String email = securityIdentity.getPrincipal().getName();
-        LOGGER.infof("Status update by ID requested for task %d to status %d by %s", id, statusId, email);
-        CreateTaskOutput output = updateTaskStatusUseCase.execute(id, statusId, null, email);
-        LOGGER.infof("Task %d status updated successfully to status %d", id, statusId);
-        return TaskControllerMapper.toCreateTaskResponse(output);
+    public CreateTaskResponse updateTaskStatusById(
+            @PathParam("id") Long id,
+            @PathParam("statusId") Long statusId,
+            @HeaderParam("X-Client-Mutation-Id") String mutationId) {
+        return idempotencyService.executeIdempotent(mutationId, () -> {
+            String email = securityIdentity.getPrincipal().getName();
+            LOGGER.infof("Status update by ID requested for task %d to status %d by %s", id, statusId, email);
+            CreateTaskOutput output = updateTaskStatusUseCase.execute(id, statusId, null, email);
+            LOGGER.infof("Task %d status updated successfully to status %d", id, statusId);
+            return TaskControllerMapper.toCreateTaskResponse(output);
+        });
     }
 
     @DELETE

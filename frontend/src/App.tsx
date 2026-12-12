@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { initSyncManager } from './lib/syncManager'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { AuthProvider } from './contexts/AuthContext'
 import { TimerProvider } from './contexts/TimerContext'
@@ -21,6 +23,10 @@ import { ReportsPage } from './pages/ReportsPage'
 import { NotepadPage } from './pages/NotepadPage'
 
 export function App() {
+  useEffect(() => {
+    return initSyncManager()
+  }, [])
+
   return (
     <BrowserRouter>
       <ThemeProvider>

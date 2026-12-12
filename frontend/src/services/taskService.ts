@@ -1,4 +1,5 @@
 import { apiFetch } from '../lib/api'
+import { cacheRecentTasks, enqueueSyncAction, getCachedTasks } from '../lib/offlineDb'
 import type { Task, CreateTaskPayload, ListTasksFilter, ParsedAiTask } from '../types/task'
 
 function buildQueryParams(filter?: ListTasksFilter): string {
@@ -31,12 +32,34 @@ function buildQueryParams(filter?: ListTasksFilter): string {
 export const taskService = {
   async listTasks(filter?: ListTasksFilter): Promise<Task[]> {
     const qs = buildQueryParams(filter)
-    return apiFetch<Task[]>(`/tasks${qs}`)
+    const orgKey = String(filter?.organizationId ?? 'default')
+    try {
+      const tasks = await apiFetch<Task[]>(`/tasks${qs}`)
+      void cacheRecentTasks(orgKey, tasks)
+      return tasks
+    } catch (err) {
+      if (!navigator.onLine || err instanceof TypeError) {
+        const cached = await getCachedTasks(orgKey)
+        if (cached) return cached
+      }
+      throw err
+    }
   },
 
   async listMyTasks(filter?: ListTasksFilter): Promise<Task[]> {
     const qs = buildQueryParams(filter)
-    return apiFetch<Task[]>(`/tasks/mine${qs}`)
+    const orgKey = `mine:${filter?.organizationId ?? 'default'}`
+    try {
+      const tasks = await apiFetch<Task[]>(`/tasks/mine${qs}`)
+      void cacheRecentTasks(orgKey, tasks)
+      return tasks
+    } catch (err) {
+      if (!navigator.onLine || err instanceof TypeError) {
+        const cached = await getCachedTasks(orgKey)
+        if (cached) return cached
+      }
+      throw err
+    }
   },
 
   async getTask(id: number): Promise<Task> {
@@ -58,15 +81,46 @@ export const taskService = {
   },
 
   async updateStatus(id: number, status: string, statusId?: number): Promise<Task> {
-    if (statusId) {
-      return apiFetch<Task>(`/tasks/${id}/status/${statusId}`, {
-        method: 'PUT',
-      })
+    const mutationId = crypto.randomUUID()
+    const headers = {
+      'X-Client-Mutation-Id': mutationId,
+      'X-Client-Timestamp': new Date().toISOString(),
     }
-    return apiFetch<Task>(`/tasks/${id}/status`, {
-      method: 'PUT',
-      body: status,
-    })
+
+    if (!navigator.onLine) {
+      await enqueueSyncAction('COMPLETE_TASK', {
+        taskId: id,
+        status,
+        statusId,
+        timestamp: headers['X-Client-Timestamp'],
+      })
+      return { id, status } as Task
+    }
+
+    try {
+      if (statusId) {
+        return await apiFetch<Task>(`/tasks/${id}/status/${statusId}`, {
+          method: 'PUT',
+          headers,
+        })
+      }
+      return await apiFetch<Task>(`/tasks/${id}/status`, {
+        method: 'PUT',
+        headers,
+        body: status,
+      })
+    } catch (err) {
+      if (err instanceof TypeError) {
+        await enqueueSyncAction('COMPLETE_TASK', {
+          taskId: id,
+          status,
+          statusId,
+          timestamp: headers['X-Client-Timestamp'],
+        })
+        return { id, status } as Task
+      }
+      throw err
+    }
   },
 
   async startTask(id: number): Promise<Task> {
