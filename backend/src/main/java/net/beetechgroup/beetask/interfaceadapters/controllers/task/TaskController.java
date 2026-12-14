@@ -63,6 +63,9 @@ public class TaskController {
     IdempotencyService idempotencyService;
 
     @Inject
+    net.beetechgroup.beetask.interfaceadapters.controllers.taskcustomfield.TaskCustomFieldService taskCustomFieldService;
+
+    @Inject
     ListAllTasksUseCase listAllTasksUseCase;
 
     @Inject
@@ -95,7 +98,8 @@ public class TaskController {
     public CreateTaskResponse createTask(CreateTaskRequest request) {
         String email = securityIdentity.getPrincipal().getName();
         LOGGER.infof("User %s requested task creation with title '%s'", email, request.title());
-        CreateTaskInput input = TaskControllerMapper.toCreateTaskInput(request, email);
+        var validatedCustomFields = taskCustomFieldService.validateAndNormalizeValues(request.organizationId(), request.customFields());
+        CreateTaskInput input = TaskControllerMapper.toCreateTaskInput(request, email, validatedCustomFields);
         CreateTaskOutput output = createTaskUseCase.execute(input);
         LOGGER.infof("Task %d created successfully by user %s", output.id(), email);
         return TaskControllerMapper.toCreateTaskResponse(output);
@@ -108,7 +112,10 @@ public class TaskController {
     public CreateTaskResponse updateTask(@PathParam("id") Long id, CreateTaskRequest request) {
         String email = securityIdentity.getPrincipal().getName();
         LOGGER.infof("User %s requested update for task %d", email, id);
-        CreateTaskOutput output = updateTaskUseCase.execute(TaskControllerMapper.toUpdateTaskInput(id, request, email));
+        var validatedCustomFields = request.customFields() != null
+                ? taskCustomFieldService.validateAndNormalizeValues(request.organizationId(), request.customFields())
+                : null;
+        CreateTaskOutput output = updateTaskUseCase.execute(TaskControllerMapper.toUpdateTaskInput(id, request, email, validatedCustomFields));
         LOGGER.infof("Task %d updated successfully by user %s", id, email);
         return TaskControllerMapper.toCreateTaskResponse(output);
     }

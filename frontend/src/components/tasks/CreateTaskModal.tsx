@@ -17,13 +17,14 @@ import {
   ExternalLink,
   Wand2,
 } from 'lucide-react'
-import type { Task, TaskStatus, Project, Category, TaskHistoryItem, TaskHistoryItemInput, ParsedAiTask } from '../../types/task'
+import type { Task, TaskStatus, Project, Category, TaskHistoryItem, TaskHistoryItemInput, ParsedAiTask, TaskCustomField, TaskCustomFieldValues } from '../../types/task'
 import type { OrganizationMember } from '../../services/organizationService'
 import { projectService } from '../../services/projectService'
 import { categoryService } from '../../services/categoryService'
 import { organizationService } from '../../services/organizationService'
 import { taskService } from '../../services/taskService'
 import { taskStatusService } from '../../services/taskStatusService'
+import { taskCustomFieldService } from '../../services/taskCustomFieldService'
 import { CustomSelect } from '../ui/Select'
 import { useAuth } from '../../contexts/AuthContext'
 import { canDeleteTask } from '../../lib/taskPermissions'
@@ -50,6 +51,7 @@ interface CreateTaskModalProps {
     assigneeUserId?: number
     history?: TaskHistoryItemInput[]
     externalUrl?: string
+    customFields?: TaskCustomFieldValues
   }) => Promise<void>
   onDelete?: (task: Task) => void
   organizationId: number
@@ -83,6 +85,8 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   const [categoryId, setCategoryId] = useState<number | undefined>(undefined)
   const [assigneeUserId, setAssigneeUserId] = useState<number | undefined>(undefined)
   const [externalUrl, setExternalUrl] = useState('')
+  const [customFieldDefs, setCustomFieldDefs] = useState<TaskCustomField[]>([])
+  const [customFieldValues, setCustomFieldValues] = useState<TaskCustomFieldValues>({})
 
   // Local history state (saved together with task)
   const [localHistory, setLocalHistory] = useState<TaskHistoryItem[]>([])
@@ -164,6 +168,23 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
     }
   }
 
+  // Load custom field definitions for the organization when modal opens
+  useEffect(() => {
+    if (!isOpen || !organizationId) return
+    let active = true
+    taskCustomFieldService
+      .list(organizationId)
+      .then((defs) => {
+        if (active) setCustomFieldDefs(defs)
+      })
+      .catch(() => {
+        if (active) setCustomFieldDefs([])
+      })
+    return () => {
+      active = false
+    }
+  }, [isOpen, organizationId])
+
   // Populate data when modal opens
   useEffect(() => {
     if (!isOpen) return
@@ -176,6 +197,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       setCategoryId(initialTask.category?.id)
       setAssigneeUserId(initialTask.user?.id)
       setExternalUrl(initialTask.externalUrl || '')
+      setCustomFieldValues(initialTask.customFields ? { ...initialTask.customFields } : {})
       setLocalHistory(initialTask.history ? [...initialTask.history] : [])
       setActiveTab(initialTab)
     } else if (initialDraft) {
@@ -186,6 +208,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       setCategoryId(initialDraft.categoryId)
       setAssigneeUserId(initialDraft.assigneeUserId)
       setExternalUrl(initialDraft.externalUrl || '')
+      setCustomFieldValues({})
       setLocalHistory([])
       setActiveTab('details')
     } else {
@@ -195,6 +218,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       setProjectId(undefined)
       setCategoryId(undefined)
       setExternalUrl('')
+      setCustomFieldValues({})
       setLocalHistory([])
       setActiveTab('details')
 
@@ -438,6 +462,27 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
 
       const matchedStatus = taskStatuses.find((s) => s.name === status)
 
+      const cleanedCustomFields: TaskCustomFieldValues = {}
+      for (const def of customFieldDefs) {
+        const key = String(def.id)
+        const raw = customFieldValues[key]
+        if (def.fieldType === 'BOOLEAN') {
+          if (typeof raw === 'boolean') {
+            cleanedCustomFields[key] = raw
+          }
+        } else if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+          if (def.fieldType === 'NUMBER') {
+            const num = Number(raw)
+            cleanedCustomFields[key] = Number.isNaN(num) ? raw : num
+          } else if (def.fieldType === 'LINK') {
+            const trimmed = String(raw).trim()
+            cleanedCustomFields[key] = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+          } else {
+            cleanedCustomFields[key] = String(raw).trim()
+          }
+        }
+      }
+
       await onSubmit({
         title: title.trim(),
         description: description.trim(),
@@ -448,6 +493,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
         assigneeUserId: effectiveAssigneeUserId,
         history: initialTask ? mappedHistory : undefined,
         externalUrl: externalUrl.trim() || undefined,
+        customFields: customFieldDefs.length > 0 ? cleanedCustomFields : undefined,
       })
       onClose()
     } catch (err: unknown) {
@@ -832,6 +878,137 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   )}
                 </div>
               </div>
+
+              {/* Informações Adicionais Dinâmicas (nível da Organização) */}
+              {customFieldDefs.length > 0 && (
+                <div className="pt-3 border-t border-border-soft space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted">
+                      Informações Adicionais
+                    </span>
+                    <span className="text-[11px] text-muted font-normal">
+                      {customFieldDefs.length} {customFieldDefs.length === 1 ? 'campo' : 'campos'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {customFieldDefs.map((field) => {
+                      const key = String(field.id)
+                      const val = customFieldValues[key]
+
+                      if (field.fieldType === 'BOOLEAN') {
+                        const checked = Boolean(val)
+                        return (
+                          <label
+                            key={field.id}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-border bg-surface cursor-pointer hover:border-brand/40 transition-colors"
+                          >
+                            <span className="text-xs font-semibold text-foreground truncate">
+                              {field.name}
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setCustomFieldValues((prev) => ({
+                                  ...prev,
+                                  [key]: e.target.checked,
+                                }))
+                              }
+                              className="w-4 h-4 rounded accent-brand cursor-pointer"
+                            />
+                          </label>
+                        )
+                      }
+
+                      if (field.fieldType === 'LINK') {
+                        const strVal = typeof val === 'string' ? val : ''
+                        const safeHref =
+                          strVal.trim() && /^https?:\/\//i.test(strVal.trim())
+                            ? strVal.trim()
+                            : strVal.trim()
+                              ? `https://${strVal.trim()}`
+                              : ''
+                        return (
+                          <div key={field.id} className="space-y-1 sm:col-span-2">
+                            <label className="block text-xs font-semibold text-foreground">
+                              {field.name}
+                            </label>
+                            <div className="relative">
+                              <input
+                                type="url"
+                                value={strVal}
+                                onChange={(e) =>
+                                  setCustomFieldValues((prev) => ({
+                                    ...prev,
+                                    [key]: e.target.value,
+                                  }))
+                                }
+                                placeholder="https://..."
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface text-xs text-foreground placeholder-muted/60 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-all pr-9"
+                              />
+                              {safeHref && (
+                                <a
+                                  href={safeHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-brand transition-colors"
+                                  title={`Abrir ${field.name}`}
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      }
+
+                      if (field.fieldType === 'NUMBER') {
+                        return (
+                          <div key={field.id} className="space-y-1">
+                            <label className="block text-xs font-semibold text-foreground">
+                              {field.name}
+                            </label>
+                            <input
+                              type="number"
+                              step="any"
+                              value={val !== undefined && val !== null ? String(val) : ''}
+                              onChange={(e) =>
+                                setCustomFieldValues((prev) => ({
+                                  ...prev,
+                                  [key]: e.target.value,
+                                }))
+                              }
+                              placeholder="0"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface text-xs text-foreground placeholder-muted/60 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-all"
+                            />
+                          </div>
+                        )
+                      }
+
+                      return (
+                        <div key={field.id} className="space-y-1">
+                          <label className="block text-xs font-semibold text-foreground">
+                            {field.name}
+                          </label>
+                          <input
+                            type="text"
+                            value={val !== undefined && val !== null ? String(val) : ''}
+                            onChange={(e) =>
+                              setCustomFieldValues((prev) => ({
+                                ...prev,
+                                [key]: e.target.value,
+                              }))
+                            }
+                            placeholder={`Digite ${field.name.toLowerCase()}...`}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-surface text-xs text-foreground placeholder-muted/60 focus:outline-none focus:ring-2 focus:ring-brand/40 focus:border-brand transition-all"
+                          />
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

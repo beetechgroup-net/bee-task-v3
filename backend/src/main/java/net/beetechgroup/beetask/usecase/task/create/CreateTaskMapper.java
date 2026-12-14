@@ -37,7 +37,8 @@ public class CreateTaskMapper {
                         : null,
                 task.getFinishedAt(),
                 task.getHistory().stream().map(CreateTaskMapper::toTaskHistoryItemOutput).toList(),
-                task.getExternalUrl());
+                task.getExternalUrl(),
+                task.getCustomFields());
     }
 
     private static String getPhotoUrl(String name, String photo) {

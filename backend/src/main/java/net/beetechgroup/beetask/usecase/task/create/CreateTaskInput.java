@@ -1,6 +1,7 @@
 package net.beetechgroup.beetask.usecase.task.create;
 
 import java.util.List;
+import java.util.Map;
 import net.beetechgroup.beetask.usecase.task.update.TaskHistoryItemInput;
 
 public record CreateTaskInput(
@@ -14,5 +15,6 @@ public record CreateTaskInput(
         Long assigneeUserId,
         String userEmail,
         List<TaskHistoryItemInput> history,
-        String externalUrl) {
+        String externalUrl,
+        Map<String, Object> customFields) {
 }

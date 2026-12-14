@@ -26,7 +26,8 @@ import { useTimer } from '../contexts/TimerContext'
 import { taskService } from '../services/taskService'
 import { projectService } from '../services/projectService'
 import { taskStatusService } from '../services/taskStatusService'
-import type { Task, TaskStatus, Project, ParsedAiTask } from '../types/task'
+import { taskCustomFieldService } from '../services/taskCustomFieldService'
+import type { Task, TaskStatus, Project, ParsedAiTask, TaskCustomField } from '../types/task'
 import { TaskKanbanView, DEFAULT_COLUMNS } from '../components/tasks/TaskKanbanView'
 import { TaskListView } from '../components/tasks/TaskListView'
 import { CreateTaskModal } from '../components/tasks/CreateTaskModal'
@@ -63,6 +64,7 @@ export const TasksPage: React.FC = () => {
   const [tasks, setTasks] = useState<Task[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [taskStatuses, setTaskStatuses] = useState<TaskStatus[]>([])
+  const [customFieldDefs, setCustomFieldDefs] = useState<TaskCustomField[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban')
@@ -188,15 +190,17 @@ export const TasksPage: React.FC = () => {
     if (!activeOrgId) return
     try {
       setRefreshing(true)
-      const [tasksRes, projsRes, statusesRes] = await Promise.all([
+      const [tasksRes, projsRes, statusesRes, customFieldsRes] = await Promise.all([
         taskService.listTasks({ organizationId: activeOrgId }),
         projectService.listProjects(activeOrgId).catch(() => []),
         taskStatusService.listStatuses(activeOrgId).catch(() => []),
+        taskCustomFieldService.list(activeOrgId).catch(() => []),
       ])
 
       setTasks(tasksRes || [])
       setProjects(projsRes || [])
       setTaskStatuses(statusesRes || [])
+      setCustomFieldDefs(customFieldsRes || [])
       syncWithTasksRef.current(tasksRes || [])
     } catch (err) {
       console.error('Failed to load tasks', err)
@@ -337,6 +341,7 @@ export const TasksPage: React.FC = () => {
     assigneeUserId?: number
     history?: import('../types/task').TaskHistoryItemInput[]
     externalUrl?: string
+    customFields?: import('../types/task').TaskCustomFieldValues
   }) => {
     if (!activeOrgId) return
     setActionError(null)
@@ -353,6 +358,7 @@ export const TasksPage: React.FC = () => {
         organizationId: activeOrgId,
         history: taskData.history,
         externalUrl: taskData.externalUrl,
+        customFields: taskData.customFields,
       })
       setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
       syncWithTasks([updated])
@@ -368,6 +374,7 @@ export const TasksPage: React.FC = () => {
         assigneeUserId: taskData.assigneeUserId,
         organizationId: activeOrgId,
         externalUrl: taskData.externalUrl,
+        customFields: taskData.customFields,
       })
       setTasks((prev) => [created, ...prev])
     }
@@ -959,6 +966,7 @@ export const TasksPage: React.FC = () => {
           showAllColumns={showAllColumns}
           onHideColumn={handleHideColumn}
           onUnhideColumn={handleUnhideColumn}
+          customFieldDefs={customFieldDefs}
         />
       ) : (
         <TaskListView

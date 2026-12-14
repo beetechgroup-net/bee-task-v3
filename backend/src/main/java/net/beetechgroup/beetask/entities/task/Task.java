@@ -2,7 +2,9 @@ package net.beetechgroup.beetask.entities.task;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import net.beetechgroup.beetask.entities.Category;
@@ -23,6 +25,7 @@ public class Task {
     private LocalDateTime finishedAt;
     private List<TaskHistoryItem> history = new ArrayList<>();
     private String externalUrl;
+    private Map<String, Object> customFields = new LinkedHashMap<>();
 
     public Organization getOrganization() {
         return organization;
@@ -46,6 +49,14 @@ public class Task {
 
     public void setExternalUrl(String externalUrl) {
         this.externalUrl = externalUrl;
+    }
+
+    public Map<String, Object> getCustomFields() {
+        return customFields;
+    }
+
+    public void setCustomFields(Map<String, Object> customFields) {
+        this.customFields = customFields != null ? new LinkedHashMap<>(customFields) : new LinkedHashMap<>();
     }
 
     public Long getId() {

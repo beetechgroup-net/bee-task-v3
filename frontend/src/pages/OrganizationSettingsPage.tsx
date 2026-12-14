@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Building2,
@@ -8,12 +8,17 @@ import {
   ExternalLink,
   Info,
   CheckCircle2,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { TaskCustomFieldsSettings } from '../components/settings/TaskCustomFieldsSettings'
+
+type SettingsTab = 'general' | 'tasks'
 
 export const OrganizationSettingsPage: React.FC = () => {
   const { activeOrg, user } = useAuth()
   const navigate = useNavigate()
+  const [activeTab, setActiveTab] = useState<SettingsTab>('general')
 
   if (!activeOrg) {
     return (
@@ -39,12 +44,45 @@ export const OrganizationSettingsPage: React.FC = () => {
           </span>
         </div>
         <p className="text-xs text-muted">
-          Informações gerais, permissões e detalhes estruturais do seu espaço de trabalho.
+          Informações gerais, permissões e configurações personalizadas do seu espaço de trabalho.
         </p>
+      </div>
+
+      {/* Settings Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-border-soft pb-3 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setActiveTab('general')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
+            activeTab === 'general'
+              ? 'bg-brand text-white shadow-sm shadow-brand/25'
+              : 'bg-surface-raised/80 text-muted hover:text-foreground border border-border-soft'
+          }`}
+        >
+          <Building2 className="w-3.5 h-3.5" />
+          <span>Geral</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('tasks')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
+            activeTab === 'tasks'
+              ? 'bg-brand text-white shadow-sm shadow-brand/25'
+              : 'bg-surface-raised/80 text-muted hover:text-foreground border border-border-soft'
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+          <span>Configuração de Tarefas</span>
+        </button>
       </div>
 
       {/* Main Settings Card */}
       <div className="rounded-3xl border border-border-soft bg-surface/90 backdrop-blur-md p-8 shadow-panel space-y-6">
+        {activeTab === 'tasks' ? (
+          <TaskCustomFieldsSettings orgId={activeOrg.id} />
+        ) : (
+          <>
         <div className="flex items-start justify-between gap-4 pb-6 border-b border-border-soft/60">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-brand to-teal-700 flex items-center justify-center text-white font-bold text-xl shadow-md shadow-brand/20">
@@ -164,6 +202,8 @@ export const OrganizationSettingsPage: React.FC = () => {
             As alterações nos dados cadastrais da organização respeitam a política de isolamento multi-tenant do BeeTask. Apenas os usuários autenticados e aprovados têm acesso aos dados deste workspace.
           </p>
         </div>
+          </>
+        )}
       </div>
     </div>
   )

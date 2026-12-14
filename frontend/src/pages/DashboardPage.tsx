@@ -323,6 +323,7 @@ export const DashboardPage: React.FC = () => {
     assigneeUserId?: number
     history?: import('../types/task').TaskHistoryItemInput[]
     externalUrl?: string
+    customFields?: import('../types/task').TaskCustomFieldValues
   }) => {
     if (!activeOrgId) return
     const created = await taskService.createTask({
@@ -335,6 +336,7 @@ export const DashboardPage: React.FC = () => {
       assigneeUserId: taskData.assigneeUserId,
       organizationId: activeOrgId,
       externalUrl: taskData.externalUrl,
+      customFields: taskData.customFields,
     })
     setTasks((prev) => [created, ...prev])
   }

@@ -2,6 +2,7 @@ package net.beetechgroup.beetask.interfaceadapters.controllers.task;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public record CreateTaskResponse(
                 Long id,
@@ -15,7 +16,8 @@ public record CreateTaskResponse(
                 UserResponse createdBy,
                 LocalDateTime finishedAt,
                 List<TaskHistoryItemResponse> history,
-                String externalUrl) {
+                String externalUrl,
+                Map<String, Object> customFields) {
 
     public record TaskStatusResponse(
             Long id,

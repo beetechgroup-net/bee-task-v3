@@ -40,6 +40,18 @@ export interface TaskUser {
   photo?: string;
 }
 
+export type TaskCustomFieldType = 'TEXT' | 'NUMBER' | 'BOOLEAN' | 'LINK';
+
+export interface TaskCustomField {
+  id: number;
+  organizationId: number;
+  name: string;
+  fieldType: TaskCustomFieldType;
+  position: number;
+}
+
+export type TaskCustomFieldValues = Record<string, string | number | boolean | null | undefined>;
+
 export interface Task {
   id: number;
   title: string;
@@ -53,6 +65,7 @@ export interface Task {
   finishedAt?: string;
   history?: TaskHistoryItem[];
   externalUrl?: string;
+  customFields?: TaskCustomFieldValues;
 }
 
 export interface TaskHistoryItemInput {
@@ -72,6 +85,7 @@ export interface CreateTaskPayload {
   assigneeUserId?: number;
   history?: TaskHistoryItemInput[];
   externalUrl?: string;
+  customFields?: TaskCustomFieldValues;
 }
 
 export interface ParsedAiTask {

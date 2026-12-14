@@ -53,6 +53,10 @@ public class TaskControllerMapper {
     }
 
     public static CreateTaskInput toCreateTaskInput(CreateTaskRequest request, String userEmail) {
+        return toCreateTaskInput(request, userEmail, request.customFields());
+    }
+
+    public static CreateTaskInput toCreateTaskInput(CreateTaskRequest request, String userEmail, java.util.Map<String, Object> validatedCustomFields) {
         return new CreateTaskInput(
                 request.title(),
                 request.description(),
@@ -66,7 +70,8 @@ public class TaskControllerMapper {
                 Objects.nonNull(request.history()) ? request.history().stream()
                         .map(h -> new TaskHistoryItemInput(h.id(), h.startAt(), h.endAt()))
                         .toList() : null,
-                request.externalUrl()
+                request.externalUrl(),
+                validatedCustomFields
         );
     }
 
@@ -111,7 +116,8 @@ public class TaskControllerMapper {
                 output.finishedAt(),
                 output.history().stream().map(taskHistoryItemOutput -> new TaskHistoryItemResponse(
                         taskHistoryItemOutput.id(), taskHistoryItemOutput.startAt(), taskHistoryItemOutput.endAt(), taskHistoryItemOutput.elapsedSeconds())).toList(),
-                output.externalUrl()
+                output.externalUrl(),
+                output.customFields()
         );
     }
 
@@ -124,6 +130,10 @@ public class TaskControllerMapper {
     }
 
     public static UpdateTaskInput toUpdateTaskInput(Long id, CreateTaskRequest request, String userEmail) {
+        return toUpdateTaskInput(id, request, userEmail, request.customFields());
+    }
+
+    public static UpdateTaskInput toUpdateTaskInput(Long id, CreateTaskRequest request, String userEmail, java.util.Map<String, Object> validatedCustomFields) {
         return new UpdateTaskInput(
                 id,
                 request.title(),
@@ -138,7 +148,8 @@ public class TaskControllerMapper {
                 Objects.nonNull(request.history()) ? request.history().stream()
                         .map(h -> new TaskHistoryItemInput(h.id(), h.startAt(), h.endAt()))
                         .toList() : null,
-                request.externalUrl()
+                request.externalUrl(),
+                validatedCustomFields
         );
     }
 }

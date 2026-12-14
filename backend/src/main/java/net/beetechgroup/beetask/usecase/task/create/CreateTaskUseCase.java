@@ -48,6 +48,9 @@ public class CreateTaskUseCase {
         task.setTitle(input.title());
         task.setDescription(input.description());
         task.setExternalUrl(input.externalUrl());
+        if (input.customFields() != null) {
+            task.setCustomFields(input.customFields());
+        }
 
         if (Objects.nonNull(input.projectId())) {
             Project project = projectRepository.findProjectById(input.projectId())

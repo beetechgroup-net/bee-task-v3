@@ -1,6 +1,6 @@
 import React from 'react'
 import { Play, Square, Clock, Folder, Tag, MoreVertical, CircleDot, ExternalLink, Trash2 } from 'lucide-react'
-import type { Task } from '../../types/task'
+import type { Task, TaskCustomField } from '../../types/task'
 import { isTaskRunning, calculateTaskTotalSeconds, formatSecondsToTimer } from '../../lib/timeUtils'
 import { useAuth } from '../../contexts/AuthContext'
 import { canDeleteTask } from '../../lib/taskPermissions'
@@ -13,6 +13,7 @@ interface TaskCardProps {
   onDelete?: (task: Task) => void
   isTrackingThis?: boolean
   currentSeconds?: number
+  customFieldDefs?: TaskCustomField[]
 }
 
 export const TaskCard: React.FC<TaskCardProps> = ({
@@ -23,6 +24,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   onDelete,
   isTrackingThis,
   currentSeconds,
+  customFieldDefs = [],
 }) => {
   const { user, activeOrg } = useAuth()
   const running = isTrackingThis ?? isTaskRunning(task)
@@ -92,6 +94,43 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               <span>Link</span>
             </a>
           )}
+
+          {customFieldDefs.map((field) => {
+            const val = task.customFields?.[String(field.id)]
+            if (val === undefined || val === null || val === '') return null
+
+            if (field.fieldType === 'LINK') {
+              const str = String(val).trim()
+              const href = /^https?:\/\//i.test(str) ? str : `https://${str}`
+              return (
+                <a
+                  key={field.id}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  title={`${field.name}: ${str}`}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-brand/30 bg-brand/10 text-brand hover:bg-brand/20 transition-colors cursor-pointer max-w-[160px]"
+                >
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{field.name}</span>
+                </a>
+              )
+            }
+
+            const display =
+              field.fieldType === 'BOOLEAN' ? (val ? 'Sim' : 'Não') : String(val)
+            return (
+              <span
+                key={field.id}
+                title={`${field.name}: ${display}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-border bg-surface-raised text-muted max-w-[160px]"
+              >
+                <span className="font-semibold text-foreground/80 truncate">{field.name}:</span>
+                <span className="truncate">{display}</span>
+              </span>
+            )
+          })}
         </div>
 
         {/* More Actions Menu */}

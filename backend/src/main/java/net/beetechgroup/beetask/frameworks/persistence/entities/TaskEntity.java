@@ -37,6 +37,9 @@ public class TaskEntity {
     private java.time.LocalDateTime finishedAt;
     @Column(name = "external_url", length = 1000)
     private String externalUrl;
+    @Column(name = "custom_fields", columnDefinition = "jsonb", nullable = false)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    private String customFields = "{}";
     @Column(name = "deleted_at")
     private java.time.LocalDateTime deletedAt;
 
@@ -160,6 +163,14 @@ public class TaskEntity {
 
     public void setExternalUrl(String externalUrl) {
         this.externalUrl = externalUrl;
+    }
+
+    public String getCustomFields() {
+        return customFields;
+    }
+
+    public void setCustomFields(String customFields) {
+        this.customFields = (customFields == null || customFields.isBlank()) ? "{}" : customFields;
     }
 
     public java.time.LocalDateTime getDeletedAt() {

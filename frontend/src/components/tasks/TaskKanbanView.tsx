@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Plus, CheckCircle2, Clock, CircleDot, AlertCircle, Ban, Eye, EyeOff, MoreVertical, Edit2, Trash2 } from 'lucide-react'
-import type { Task, TaskStatus } from '../../types/task'
+import type { Task, TaskStatus, TaskCustomField } from '../../types/task'
 import { TaskCard } from './TaskCard'
 import { calculateTaskTotalSeconds, formatSecondsToHuman } from '../../lib/timeUtils'
 
@@ -22,6 +22,7 @@ interface TaskKanbanViewProps {
   showAllColumns?: boolean
   onHideColumn?: (status: string) => void
   onUnhideColumn?: (status: string) => void
+  customFieldDefs?: TaskCustomField[]
 }
 
 export interface ColumnDef {
@@ -93,6 +94,7 @@ export const TaskKanbanView: React.FC<TaskKanbanViewProps> = ({
   showAllColumns = false,
   onHideColumn,
   onUnhideColumn,
+  customFieldDefs,
 }) => {
   const [dragOverColumn, setDragOverColumn] = useState<string | null>(null)
   const [columnMenuOpen, setColumnMenuOpen] = useState<string | null>(null)
@@ -363,6 +365,7 @@ export const TaskKanbanView: React.FC<TaskKanbanViewProps> = ({
                   onToggleTimer={onToggleTimer}
                   onEdit={onEditTask}
                   onOpenHistory={onOpenHistory}
+                  customFieldDefs={customFieldDefs}
                   onDelete={onDeleteTask}
                   isTrackingThis={activeTaskId === task.id}
                   currentSeconds={activeTaskId === task.id ? activeTaskSeconds : undefined}

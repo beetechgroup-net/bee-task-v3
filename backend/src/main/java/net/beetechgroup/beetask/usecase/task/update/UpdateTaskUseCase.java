@@ -64,6 +64,9 @@ public class UpdateTaskUseCase {
         task.setTitle(input.title());
         task.setDescription(input.description());
         task.setExternalUrl(input.externalUrl());
+        if (input.customFields() != null) {
+            task.setCustomFields(input.customFields());
+        }
 
         if (input.statusId() != null || (input.status() != null && !input.status().isBlank())) {
             TaskStatus taskStatus = null;
