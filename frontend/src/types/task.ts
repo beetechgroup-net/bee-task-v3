@@ -48,6 +48,7 @@ export interface TaskCustomField {
   name: string;
   fieldType: TaskCustomFieldType;
   position: number;
+  icon?: string | null;
 }
 
 export type TaskCustomFieldValues = Record<string, string | number | boolean | null | undefined>;

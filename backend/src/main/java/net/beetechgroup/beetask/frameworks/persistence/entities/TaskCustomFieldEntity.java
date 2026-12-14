@@ -40,6 +40,9 @@ public class TaskCustomFieldEntity {
     @Column(name = "position", nullable = false)
     private int position;
 
+    @Column(name = "icon", length = 64)
+    private String icon;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
@@ -81,6 +84,14 @@ public class TaskCustomFieldEntity {
 
     public void setPosition(int position) {
         this.position = position;
+    }
+
+    public String getIcon() {
+        return icon;
+    }
+
+    public void setIcon(String icon) {
+        this.icon = icon;
     }
 
     public LocalDateTime getDeletedAt() {

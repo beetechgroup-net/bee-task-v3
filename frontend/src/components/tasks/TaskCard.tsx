@@ -1,9 +1,10 @@
 import React from 'react'
-import { Play, Square, Clock, Folder, Tag, MoreVertical, CircleDot, ExternalLink, Trash2 } from 'lucide-react'
+import { Play, Square, Clock, Folder, Tag, MoreVertical, CircleDot, ExternalLink, Trash2, Check } from 'lucide-react'
 import type { Task, TaskCustomField } from '../../types/task'
 import { isTaskRunning, calculateTaskTotalSeconds, formatSecondsToTimer } from '../../lib/timeUtils'
 import { useAuth } from '../../contexts/AuthContext'
 import { canDeleteTask } from '../../lib/taskPermissions'
+import { getCustomFieldIconComponent } from '../../lib/customFieldIcons'
 
 interface TaskCardProps {
   task: Task
@@ -30,6 +31,16 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   const running = isTrackingThis ?? isTaskRunning(task)
   const totalSeconds = currentSeconds !== undefined ? currentSeconds : calculateTaskTotalSeconds(task)
   const [menuOpen, setMenuOpen] = React.useState(false)
+  const [copiedFieldId, setCopiedFieldId] = React.useState<number | null>(null)
+
+  const handleCopyCustomField = (e: React.MouseEvent, fieldId: number, value: string) => {
+    e.stopPropagation()
+    navigator.clipboard?.writeText(value).catch(() => {})
+    setCopiedFieldId(fieldId)
+    setTimeout(() => {
+      setCopiedFieldId((prev) => (prev === fieldId ? null : prev))
+    }, 1500)
+  }
 
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.setData('text/plain', String(task.id))
@@ -46,91 +57,42 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           : 'border-border-soft shadow-panel'
       }`}
     >
-      {/* Top Row: Project & Quick Status Menu */}
+      {/* Top Row: Project & Category on same line + Quick Status Menu */}
       <div className="flex items-center justify-between gap-2 mb-2.5">
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-nowrap min-w-0 overflow-hidden">
           {task.project ? (
             <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border min-w-0 truncate max-w-[55%]"
               style={{
                 backgroundColor: task.project.color ? `${task.project.color}15` : 'rgba(255,255,255,0.05)',
                 color: task.project.color || '#94a3b8',
                 borderColor: task.project.color ? `${task.project.color}35` : 'rgba(255,255,255,0.1)',
               }}
+              title={task.project.name}
             >
-              <Folder className="w-3 h-3" />
-              {task.project.name}
+              <Folder className="w-3 h-3 shrink-0" />
+              <span className="truncate">{task.project.name}</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-muted border border-border bg-surface-raised">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-muted border border-border bg-surface-raised shrink-0">
               Geral
             </span>
           )}
 
           {task.category && (
             <span
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border min-w-0 truncate max-w-[45%]"
               style={{
                 backgroundColor: task.category.color ? `${task.category.color}15` : 'rgba(217,119,6,0.1)',
                 color: task.category.color || '#d97706',
                 borderColor: task.category.color ? `${task.category.color}35` : 'rgba(217,119,6,0.2)',
               }}
+              title={task.category.name}
             >
-              <Tag className="w-3 h-3" />
-              {task.category.name}
+              <Tag className="w-3 h-3 shrink-0" />
+              <span className="truncate">{task.category.name}</span>
             </span>
           )}
-
-          {task.externalUrl && (
-            <a
-              href={task.externalUrl.startsWith('http') ? task.externalUrl : `https://${task.externalUrl}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              title={task.externalUrl}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-border bg-surface-raised text-muted hover:text-brand hover:border-brand/40 transition-colors cursor-pointer"
-            >
-              <ExternalLink className="w-3 h-3 text-brand" />
-              <span>Link</span>
-            </a>
-          )}
-
-          {customFieldDefs.map((field) => {
-            const val = task.customFields?.[String(field.id)]
-            if (val === undefined || val === null || val === '') return null
-
-            if (field.fieldType === 'LINK') {
-              const str = String(val).trim()
-              const href = /^https?:\/\//i.test(str) ? str : `https://${str}`
-              return (
-                <a
-                  key={field.id}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  title={`${field.name}: ${str}`}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-brand/30 bg-brand/10 text-brand hover:bg-brand/20 transition-colors cursor-pointer max-w-[160px]"
-                >
-                  <ExternalLink className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{field.name}</span>
-                </a>
-              )
-            }
-
-            const display =
-              field.fieldType === 'BOOLEAN' ? (val ? 'Sim' : 'Não') : String(val)
-            return (
-              <span
-                key={field.id}
-                title={`${field.name}: ${display}`}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-border bg-surface-raised text-muted max-w-[160px]"
-              >
-                <span className="font-semibold text-foreground/80 truncate">{field.name}:</span>
-                <span className="truncate">{display}</span>
-              </span>
-            )
-          })}
         </div>
 
         {/* More Actions Menu */}
@@ -223,6 +185,54 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         <p className="text-xs text-muted line-clamp-2 mb-3 leading-relaxed">
           {task.description}
         </p>
+      )}
+
+      {/* Custom Fields Icons (click to copy value) & External URL */}
+      {(task.externalUrl ||
+        customFieldDefs.some((f) => {
+          const v = task.customFields?.[String(f.id)]
+          return v !== undefined && v !== null && v !== ''
+        })) && (
+        <div className="flex items-center gap-1.5 flex-wrap mb-2.5">
+          {task.externalUrl && (
+            <a
+              href={task.externalUrl.startsWith('http') ? task.externalUrl : `https://${task.externalUrl}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              title={task.externalUrl}
+              className="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-border bg-surface-raised text-brand hover:border-brand/50 hover:bg-brand/10 transition-colors cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
+
+          {customFieldDefs.map((field) => {
+            const val = task.customFields?.[String(field.id)]
+            if (val === undefined || val === null || val === '') return null
+
+            const displayValue =
+              field.fieldType === 'BOOLEAN' ? (val ? 'Sim' : 'Não') : String(val).trim()
+            const IconComp = getCustomFieldIconComponent(field.icon, field.fieldType)
+            const isCopied = copiedFieldId === field.id
+
+            return (
+              <button
+                key={field.id}
+                type="button"
+                onClick={(e) => handleCopyCustomField(e, field.id, displayValue)}
+                title={isCopied ? 'Copiado!' : `${field.name}: ${displayValue} (clique para copiar)`}
+                className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border transition-colors cursor-pointer ${
+                  isCopied
+                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-500'
+                    : 'border-border bg-surface-raised text-muted hover:text-brand hover:border-brand/50 hover:bg-brand/10'
+                }`}
+              >
+                {isCopied ? <Check className="w-3.5 h-3.5" /> : <IconComp className="w-3.5 h-3.5" />}
+              </button>
+            )
+          })}
+        </div>
       )}
 
       {/* Footer: User in line 1, Time & Play Button in line 2 */}

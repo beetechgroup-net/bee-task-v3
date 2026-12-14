@@ -5,5 +5,6 @@ import net.beetechgroup.beetask.entities.task.TaskCustomFieldType;
 public record TaskCustomFieldRequest(
         String name,
         TaskCustomFieldType fieldType,
-        Integer position
+        Integer position,
+        String icon
 ) {}

@@ -7,5 +7,6 @@ public record TaskCustomFieldResponse(
         Long organizationId,
         String name,
         TaskCustomFieldType fieldType,
-        int position
+        int position,
+        String icon
 ) {}

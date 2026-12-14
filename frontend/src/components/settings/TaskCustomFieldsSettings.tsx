@@ -14,6 +14,11 @@ import {
 } from 'lucide-react'
 import { taskCustomFieldService } from '../../services/taskCustomFieldService'
 import type { TaskCustomField, TaskCustomFieldType } from '../../types/task'
+import {
+  CustomFieldIconPicker,
+  getCustomFieldIconComponent,
+  getDefaultIconForType,
+} from '../../lib/customFieldIcons'
 
 interface TaskCustomFieldsSettingsProps {
   orgId: number
@@ -42,10 +47,12 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
 
   const [newName, setNewName] = useState('')
   const [newType, setNewType] = useState<TaskCustomFieldType>('TEXT')
+  const [newIcon, setNewIcon] = useState<string>('FileText')
 
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
   const [editType, setEditType] = useState<TaskCustomFieldType>('TEXT')
+  const [editIcon, setEditIcon] = useState<string>('FileText')
 
   const loadFields = async () => {
     setLoading(true)
@@ -73,10 +80,12 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
       const created = await taskCustomFieldService.create(orgId, {
         name: newName.trim(),
         fieldType: newType,
+        icon: newIcon,
       })
       setFields((prev) => [...prev, created])
       setNewName('')
       setNewType('TEXT')
+      setNewIcon('FileText')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao criar informação adicional.')
     } finally {
@@ -88,6 +97,7 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
     setEditingId(field.id)
     setEditName(field.name)
     setEditType(field.fieldType)
+    setEditIcon(field.icon || getDefaultIconForType(field.fieldType))
     setError(null)
   }
 
@@ -95,6 +105,7 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
     setEditingId(null)
     setEditName('')
     setEditType('TEXT')
+    setEditIcon('FileText')
   }
 
   const handleSaveEdit = async (field: TaskCustomField) => {
@@ -106,6 +117,7 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
         name: editName.trim(),
         fieldType: editType,
         position: field.position,
+        icon: editIcon,
       })
       setFields((prev) => prev.map((f) => (f.id === field.id ? updated : f)))
       cancelEdit()
@@ -161,7 +173,7 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
           Adicionar Nova Informação
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-          <div className="sm:col-span-6">
+          <div className="sm:col-span-4">
             <label className="block text-[11px] font-semibold text-muted mb-1">
               Nome do Campo
             </label>
@@ -169,20 +181,24 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="Ex: Conversa da IA, Estimativa, Revisado..."
+              placeholder="Ex: Conversa da IA, Estimativa..."
               maxLength={120}
               required
               className="w-full rounded-xl border border-border-soft bg-surface px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted/60 focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
           </div>
 
-          <div className="sm:col-span-4">
+          <div className="sm:col-span-3">
             <label className="block text-[11px] font-semibold text-muted mb-1">
               Tipo do Campo
             </label>
             <select
               value={newType}
-              onChange={(e) => setNewType(e.target.value as TaskCustomFieldType)}
+              onChange={(e) => {
+                const nextType = e.target.value as TaskCustomFieldType
+                setNewType(nextType)
+                setNewIcon(getDefaultIconForType(nextType))
+              }}
               className="w-full rounded-xl border border-border-soft bg-surface px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
             >
               {FIELD_TYPE_OPTIONS.map((opt) => (
@@ -191,6 +207,13 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="sm:col-span-3">
+            <label className="block text-[11px] font-semibold text-muted mb-1">
+              Ícone
+            </label>
+            <CustomFieldIconPicker value={newIcon} onChange={setNewIcon} />
           </div>
 
           <div className="sm:col-span-2 flex items-end">
@@ -239,7 +262,7 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
                         maxLength={120}
-                        className="sm:col-span-6 rounded-xl border border-border-soft bg-surface px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
+                        className="sm:col-span-4 rounded-xl border border-border-soft bg-surface px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand/40"
                       />
                       <select
                         value={editType}
@@ -252,6 +275,9 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
                           </option>
                         ))}
                       </select>
+                      <div className="sm:col-span-2">
+                        <CustomFieldIconPicker value={editIcon} onChange={setEditIcon} compact />
+                      </div>
                       <div className="sm:col-span-2 flex items-center justify-end gap-1.5">
                         <button
                           type="button"
@@ -276,7 +302,7 @@ export const TaskCustomFieldsSettings: React.FC<TaskCustomFieldsSettingsProps> =
                     <>
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-8 h-8 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand shrink-0">
-                          {getFieldTypeIcon(field.fieldType)}
+                          {React.createElement(getCustomFieldIconComponent(field.icon, field.fieldType), { className: 'w-4 h-4' })}
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-bold text-foreground truncate">{field.name}</p>

@@ -5,6 +5,7 @@ export interface TaskCustomFieldPayload {
   name: string
   fieldType: TaskCustomFieldType
   position?: number
+  icon?: string | null
 }
 
 export const taskCustomFieldService = {

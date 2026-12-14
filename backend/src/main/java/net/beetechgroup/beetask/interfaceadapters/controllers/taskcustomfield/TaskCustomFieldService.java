@@ -59,6 +59,7 @@ public class TaskCustomFieldService {
         entity.setName(trimmedName);
         entity.setFieldType(request.fieldType());
         entity.setPosition(nextPos);
+        entity.setIcon(normalizeIcon(request.icon()));
         fieldRepository.persist(entity);
         return toResponse(entity);
     }
@@ -81,6 +82,7 @@ public class TaskCustomFieldService {
         if (request.position() != null) {
             entity.setPosition(request.position());
         }
+        entity.setIcon(normalizeIcon(request.icon()));
         return toResponse(entity);
     }
 
@@ -174,13 +176,22 @@ public class TaskCustomFieldService {
         }
     }
 
+    private String normalizeIcon(String icon) {
+        if (icon == null || icon.isBlank()) {
+            return null;
+        }
+        String trimmed = icon.trim();
+        return trimmed.length() > 64 ? trimmed.substring(0, 64) : trimmed;
+    }
+
     private TaskCustomFieldResponse toResponse(TaskCustomFieldEntity entity) {
         return new TaskCustomFieldResponse(
                 entity.getId(),
                 entity.getOrganization().getId(),
                 entity.getName(),
                 entity.getFieldType(),
-                entity.getPosition()
+                entity.getPosition(),
+                entity.getIcon()
         );
     }
 }
